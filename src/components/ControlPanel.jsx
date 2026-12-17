@@ -1,0 +1,518 @@
+import React, { useRef, useState } from 'react'
+import {
+  BookOpen, Copy, FolderOpen, ImagePlus, Layers, LayoutGrid, Palette,
+  Pencil, Save, Search, Trash2, Type,
+} from 'lucide-react'
+import { GOALS, TOPICS, lessonByNo } from '../data/curriculum'
+import { THEMES } from '../lib/themes'
+import {
+  GRADIENT_DIRS, GRADIENT_PRESETS,
+  PASTEL_COLORS, SCENIC_BACKGROUNDS,
+} from '../lib/backgrounds'
+import { PatternAndBorderPicker, ThemeCatalogPicker } from './DesignPickers'
+import ElementsTab from './ElementsTab'
+import { Icon } from './icons'
+
+const TABS = [
+  { id: 'sgk', label: 'SGK Toán 4', icon: BookOpen },
+  { id: 'elements', label: 'Thành phần', icon: LayoutGrid },
+  { id: 'text', label: 'Văn bản', icon: Type },
+  { id: 'themes', label: 'Chủ đề', icon: Palette },
+  { id: 'background', label: 'Nền A4', icon: Layers },
+]
+const VALID_TAB_IDS = new Set(TABS.map((t) => t.id))
+
+const label = 'mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-400'
+const field = 'h-10 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 transition-colors hover:border-teal-300 focus:border-teal-500'
+const pill = (on) => `h-9 flex-1 cursor-pointer rounded-xl border px-2.5 text-xs font-bold transition-all ${on ? 'border-teal-500 bg-teal-50 text-teal-700 shadow-xs' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900'}`
+
+function Slider({ id, text, value, min, max, step = 1, unit, onChange }) {
+  return (
+    <div className="mb-3">
+      <label htmlFor={id} className="mb-1 flex justify-between text-xs font-semibold text-slate-600">
+        <span>{text}</span><span className="font-bold text-teal-600">{value}{unit}</span>
+      </label>
+      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="h-5 w-full cursor-pointer accent-teal-600" />
+    </div>
+  )
+}
+
+function ThemeThumb({ id, active, onClick }) {
+  const th = THEMES[id]
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`group flex cursor-pointer flex-col overflow-hidden rounded-xl border-2 text-left transition-all ${active ? 'border-amber-500 ring-2 ring-amber-300' : 'border-slate-200 hover:border-amber-300'}`}
+    >
+      <div
+        className="relative flex h-16 w-full flex-col items-center justify-center p-1.5"
+        style={{ background: th.paper, borderBottom: `2px ${th.frame} ${th.accent}` }}
+      >
+        <div className="flex items-center gap-1">
+          <Icon name={th.deco[0]} size="22px" lineArt={th.lineArt} />
+          <Icon name={th.deco[1]} size="22px" lineArt={th.lineArt} />
+          <Icon name={th.deco[2]} size="22px" lineArt={th.lineArt} />
+        </div>
+        <div className="mt-1 h-2 w-4/5 rounded-full" style={{ background: th.lineArt ? '#fff' : th.band, border: `1px solid ${th.accent}` }} />
+      </div>
+      <div className="bg-white px-2 py-1.5">
+        <div className="truncate text-xs font-extrabold text-slate-800">{th.name}</div>
+        <div className="truncate text-[10px] font-semibold text-slate-500">{th.desc}</div>
+      </div>
+    </button>
+  )
+}
+
+export default function ControlPanel({
+  sheet, setMeta, setOrientation, selectLesson, onAdd, onAddCanvas, tpl, globalLines,
+  drawerOpen = true, drawerWidth = 320, isResizing = false, onToggleDrawer, onOpenDrawer,
+}) {
+  const [rawTab, setRawTab] = useState('sgk')
+  const tab = VALID_TAB_IDS.has(rawTab) ? rawTab : 'sgk'
+  const setTab = (id) => {
+    const next = VALID_TAB_IDS.has(id) ? id : 'sgk'
+    setRawTab(next)
+    if (!drawerOpen) onOpenDrawer?.()
+  }
+  const handleRailClick = (id) => {
+    const next = VALID_TAB_IDS.has(id) ? id : 'sgk'
+    if (drawerOpen && tab === next) {
+      onToggleDrawer?.()
+      return
+    }
+    setRawTab(next)
+    if (!drawerOpen) onOpenDrawer?.()
+  }
+  const [name, setName] = useState('')
+  const [tplSearch, setTplSearch] = useState('')
+  const bgFileRef = useRef(null)
+
+  const { meta } = sheet
+  const lesson = lessonByNo(meta.lessonNo)
+  const vol = lesson.vol
+  const topics = TOPICS.filter((t) => t.vol === vol)
+  const topic = TOPICS.find((t) => t.no === lesson.topic)
+  const go = (no, goal) => selectLesson(no, goal, meta)
+
+  const handleBgImageFile = (e) => {
+    const f = e.target.files?.[0]
+    if (!f) return
+    const reader = new FileReader()
+    reader.onload = () => setMeta({ bgImage: reader.result, bgOpacity: meta.bgOpacity > 0.6 ? 0.35 : meta.bgOpacity })
+    reader.readAsDataURL(f)
+    e.target.value = ''
+  }
+
+  return (
+    <div className="flex h-full">
+      {/* Thanh Icon dọc chuẩn Studio — nền trắng sạch, thanh chỉ báo Indigo tinh tế */}
+      <nav aria-label="Danh mục công cụ" className="z-20 flex w-[74px] flex-none flex-col items-center gap-1.5 border-r border-slate-200/90 bg-white py-3 text-slate-500">
+        {TABS.map(({ id, label: lb, icon: I }) => {
+          const on = tab === id
+          return (
+            <button
+              key={id}
+              type="button"
+              title={drawerOpen && on ? `${lb} (bấm lại để thu gọn)` : lb}
+              onClick={() => handleRailClick(id)}
+              className={`relative flex w-[60px] cursor-pointer flex-col items-center gap-1 rounded-xl px-1 py-2.5 text-[10px] font-bold transition-all ${
+                on && drawerOpen
+                  ? 'bg-teal-50 text-teal-700'
+                  : on && !drawerOpen
+                    ? 'bg-slate-100 text-teal-600 hover:bg-teal-50/70'
+                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              {on && (
+                <span className="absolute -left-[7px] top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-teal-600" />
+              )}
+              <I size={19} strokeWidth={on ? 2.2 : 1.8} />
+              <span className="text-center leading-tight">{lb}</span>
+            </button>
+          )
+        })}
+      </nav>
+
+      {/* Nội dung Tab có thể thu gọn & kéo giãn mượt mà */}
+      <div
+        aria-hidden={!drawerOpen}
+        style={{ width: drawerOpen ? `${drawerWidth}px` : '0px' }}
+        className={`min-w-0 flex-none overflow-hidden bg-[#F8FAFC] ${isResizing ? '' : 'transition-[width] duration-200 ease-out'}`}
+      >
+        <div style={{ width: `${drawerWidth}px` }} className="thin-scroll h-full overflow-y-auto p-3.5">
+        {tab === 'sgk' && (
+          <div className="flex flex-col gap-3.5">
+            <div className="flex items-center gap-2.5">
+              <Icon name="rocket" size="2.2rem" />
+              <div>
+                <h1 className="font-head text-lg font-extrabold leading-tight text-slate-900">Phiếu Học Tập Toán 4 – KNTT</h1>
+                <p className="text-xs font-semibold text-slate-500">Kết nối tri thức · 13 Chủ đề · 73 Bài</p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+              <span className={label}>Chọn tập (T1: Bài 1–37 · T2: Bài 38–73)</span>
+              <div className="mb-3 flex gap-2">
+                {[
+                  { v: 1, label: 'Tập 1 (CĐ 1–7)' },
+                  { v: 2, label: 'Tập 2 (CĐ 8–13)' },
+                ].map(({ v, label: vl }) => (
+                  <button key={v} type="button" className={pill(vol === v)}
+                    onClick={() => go(TOPICS.find((t) => t.vol === v).lessons[0].no, meta.goal)}>{vl}</button>
+                ))}
+              </div>
+              <label className={label} htmlFor="topic">Chủ đề ({topics[0].no}–{topics[topics.length - 1].no})</label>
+              <select id="topic" className={`${field} mb-2.5`} value={topic.no} onChange={(e) => go(TOPICS.find((t) => t.no === +e.target.value).lessons[0].no, meta.goal)}>
+                {topics.map((t) => <option key={t.no} value={t.no}>Chủ đề {t.no}: {t.title}</option>)}
+              </select>
+              <label className={label} htmlFor="lesson">Bài học</label>
+              <select id="lesson" className={`${field} mb-2.5`} value={meta.lessonNo} onChange={(e) => go(+e.target.value, meta.goal)}>
+                {topic.lessons.map((l) => <option key={l.no} value={l.no}>Bài {l.no}: {l.title}</option>)}
+              </select>
+              <span className={label}>Mục tiêu tiết học</span>
+              <div className="flex gap-1.5">
+                {GOALS.map((g) => <button key={g.id} type="button" className={pill(meta.goal === g.id)} onClick={() => go(meta.lessonNo, g.id)}>{g.label}</button>)}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+              <div className="mb-2 font-head text-sm font-extrabold text-slate-800">Thông tin đầu phiếu</div>
+              {[['school', 'Trường'], ['className', 'Lớp'], ['studentName', 'Họ và tên HS'], ['date', 'Thứ / ngày']].map(([k, l]) => (
+                <div key={k} className="mb-2">
+                  <label htmlFor={k} className="mb-0.5 block text-xs font-bold text-slate-600">{l}</label>
+                  <input id={k} value={meta[k]} onChange={(e) => setMeta({ [k]: e.target.value }, k)}
+                    className="min-h-[38px] w-full rounded-lg border-2 border-slate-200 px-2.5 text-sm font-semibold focus:border-amber-500" />
+                </div>
+              ))}
+              <Slider id="lines" text="Số dòng kẻ Bài giải" value={globalLines.value} min={3} max={10} onChange={globalLines.set} />
+              <span className={label}>Kiểu dòng viết tay toàn phiếu</span>
+              <div className="flex gap-1.5">
+                <button type="button" className={pill((meta.lineStyle || 'dotted') === 'dotted')} onClick={() => setMeta({ lineStyle: 'dotted' })}>Dòng kẻ chấm</button>
+                <button type="button" className={pill(meta.lineStyle === 'oly4')} onClick={() => setMeta({ lineStyle: 'oly4' })}>4 ô ly Tiểu học</button>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+              <div className="mb-1 flex items-center justify-between">
+                <span className="flex items-center gap-1.5 font-head text-sm font-extrabold text-slate-800">
+                  <Save size={15} className="text-amber-600" /> Mẫu phiếu đã lưu ({tpl.list.length})
+                </span>
+                <span className="text-[10px] font-bold text-emerald-700">Không giới hạn</span>
+              </div>
+              <div className="flex gap-1.5">
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Đặt tên mẫu…" aria-label="Tên mẫu"
+                  onKeyDown={(e) => { if (e.key === 'Enter' && name.trim()) { tpl.save(name.trim()); setName('') } }}
+                  className="min-h-[38px] min-w-0 flex-1 rounded-lg border-2 border-slate-200 px-2.5 text-sm font-semibold focus:border-amber-500" />
+                <button type="button" onClick={() => { tpl.save(name.trim()); setName('') }}
+                  className="min-h-[38px] cursor-pointer rounded-lg bg-amber-500 px-3 text-xs font-extrabold text-white hover:bg-amber-600">Lưu</button>
+              </div>
+
+              {tpl.list.length >= 4 && (
+                <div className="relative mt-2">
+                  <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    value={tplSearch}
+                    onChange={(e) => setTplSearch(e.target.value)}
+                    placeholder="Tìm nhanh theo tên mẫu…"
+                    aria-label="Tìm mẫu phiếu đã lưu"
+                    className="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 pl-7 pr-2 text-xs font-semibold focus:border-amber-400 focus:bg-white"
+                  />
+                </div>
+              )}
+
+              <ul className="mt-2.5 flex max-h-64 flex-col gap-1.5 overflow-y-auto pr-0.5">
+                {tpl.list.length === 0 && (
+                  <li className="text-xs text-slate-500">Chưa có mẫu nào. Lưu thoải mái bằng IndexedDB, kể cả phiếu có ảnh nền.</li>
+                )}
+                {tpl.list
+                  .filter((t) => !tplSearch.trim() || String(t.name || '').toLowerCase().includes(tplSearch.trim().toLowerCase()))
+                  .map((t) => {
+                    const ts = t.updatedAt || t.createdAt || (typeof t.id === 'number' ? t.id : null)
+                    const dateStr = ts ? new Date(ts).toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
+                    return (
+                      <li key={t.id} className="flex items-center gap-1 rounded-xl border border-slate-100 bg-slate-50 p-1.5 hover:border-amber-200 hover:bg-amber-50/40">
+                        <button
+                          type="button"
+                          onClick={() => tpl.load(t)}
+                          title={`Mở mẫu “${t.name}”`}
+                          className="flex min-w-0 flex-1 cursor-pointer items-start gap-1.5 rounded px-1 py-0.5 text-left"
+                        >
+                          <FolderOpen size={14} className="mt-0.5 flex-none text-amber-600" />
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-xs font-extrabold text-slate-800">{t.name}</div>
+                            {dateStr && <div className="text-[10px] font-semibold text-slate-400">{dateStr}</div>}
+                          </div>
+                        </button>
+                        <button
+                          type="button"
+                          title="Đổi tên mẫu"
+                          aria-label={`Đổi tên ${t.name}`}
+                          onClick={() => {
+                            const nextName = window.prompt('Nhập tên mới cho mẫu phiếu:', t.name)
+                            if (nextName && nextName.trim()) tpl.rename?.(t.id, nextName.trim())
+                          }}
+                          className="flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 hover:text-slate-800"
+                        >
+                          <Pencil size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          title="Nhân bản mẫu"
+                          aria-label={`Nhân bản ${t.name}`}
+                          onClick={() => tpl.duplicate?.(t)}
+                          className="flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-amber-100 hover:text-amber-800"
+                        >
+                          <Copy size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          title="Xóa mẫu"
+                          aria-label={`Xóa ${t.name}`}
+                          onClick={() => tpl.remove(t.id)}
+                          className="flex h-7 w-7 flex-none cursor-pointer items-center justify-center rounded-lg text-rose-600 hover:bg-rose-100"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </li>
+                    )
+                  })}
+              </ul>
+            </div>
+          </div>
+        )}
+
+        {tab === 'elements' && (
+          <ElementsTab onAdd={onAdd} onAddCanvas={onAddCanvas} />
+        )}
+
+        {tab === 'text' && (
+          <div className="flex flex-col gap-3">
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+              <div className="mb-2 font-head text-sm font-extrabold text-slate-800">Thêm văn bản lên A4</div>
+              <button type="button" onClick={() => onAddCanvas({ kind: 'text', text: 'TIÊU ĐỀ LỚN', w: 340, h: 56, style: { fontFamily: '"Baloo 2", sans-serif', fontSize: 24, bold: true, align: 'center', color: '#b45309' } })}
+                className="mb-2 flex min-h-[54px] w-full cursor-pointer items-center justify-center rounded-xl border-2 border-slate-200 bg-amber-50/50 font-head text-xl font-extrabold text-slate-900 hover:border-amber-400">
+                + Thêm Tiêu đề lớn
+              </button>
+              <button type="button" onClick={() => onAddCanvas({ kind: 'text', text: 'Tiểu đề phần bài tập', w: 280, h: 46, style: { fontFamily: 'Nunito, sans-serif', fontSize: 17, bold: true, color: '#0369a1' } })}
+                className="mb-2 flex min-h-[46px] w-full cursor-pointer items-center justify-center rounded-xl border-2 border-slate-200 bg-white text-base font-bold text-slate-700 hover:border-amber-400">
+                + Thêm Tiểu đề
+              </button>
+              <button type="button" onClick={() => onAddCanvas({ kind: 'text', text: 'Ghi chú / Gợi ý cho học sinh…', w: 260, h: 72, style: { fontFamily: 'Nunito, sans-serif', fontSize: 14, bg: '#fef9c3', borderColor: '#f59e0b', borderStyle: 'dashed', radius: 10 } })}
+                className="flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/40 text-sm font-bold text-amber-900 hover:bg-amber-50">
+                + Ô văn bản ghi chú
+              </button>
+            </div>
+            <p className="px-1 text-xs font-semibold text-slate-500">Mẹo: Bấm chọn khung chữ trên tờ A4 để đổi Font (Nunito, Quicksand, Baloo 2, Comic Neue), màu chữ, căn lề ở thanh công cụ phía trên.</p>
+          </div>
+        )}
+
+        {tab === 'themes' && (
+          <div className="flex flex-col gap-3.5">
+            <ThemeCatalogPicker
+              activeThemeId={meta.theme}
+              onSelectTheme={(th) =>
+                setMeta({
+                  theme: th.id,
+                  deco: [...th.deco],
+                  bw: !!th.lineArt,
+                  paperBg: '',
+                  bgImage: '',
+                  bgType: 'solid',
+                  frameBorderStyle: 'auto',
+                  frameBorderColor: '',
+                })
+              }
+            />
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+              <div className="mb-2 font-head text-sm font-extrabold text-slate-800">Khổ giấy &amp; Cỡ chữ</div>
+              <span className={label}>Khổ giấy</span>
+              <div className="mb-3 flex gap-2">
+                <button type="button" className={pill(meta.orientation === 'portrait')} onClick={() => (setOrientation ? setOrientation('portrait') : setMeta({ orientation: 'portrait' }))}>A4 Dọc</button>
+                <button type="button" className={pill(meta.orientation === 'landscape')} onClick={() => (setOrientation ? setOrientation('landscape') : setMeta({ orientation: 'landscape' }))}>A4 Ngang</button>
+              </div>
+              <Slider id="font" text="Cỡ chữ chung (11.5–16pt, chuẩn 13pt)" value={meta.fontPt} min={11.5} max={16} step={0.5} unit="pt" onChange={(v) => setMeta({ fontPt: v }, 'font')} />
+              <Slider id="margin" text="Lề giấy" value={meta.margin} min={5} max={22} unit="mm" onChange={(v) => setMeta({ margin: v }, 'margin')} />
+              <label className="flex min-h-[36px] cursor-pointer items-center gap-2 text-xs font-bold text-slate-700">
+                <input type="checkbox" className="h-4 w-4 accent-amber-500" checked={meta.bw} onChange={(e) => setMeta({ bw: e.target.checked })} /> Chế độ nét mảnh đen trắng
+              </label>
+              <button type="button" onClick={() => setTab('background')}
+                className="mt-2 flex min-h-[38px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-amber-300 bg-amber-50 text-xs font-extrabold text-amber-900 hover:bg-amber-100">
+                <Layers size={14} /> Mở trình thiết kế Nền &amp; Viền A4 →
+              </button>
+            </div>
+          </div>
+        )}
+
+        {tab === 'background' && (
+          <div className="flex flex-col gap-3.5">
+            {/* 1. Màu nền & Dải màu */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+              <div className="mb-2 font-head text-sm font-extrabold text-slate-800">1. Màu nền &amp; Dải màu</div>
+              <div className="mb-3 flex gap-2">
+                <button type="button" className={pill((meta.bgType || 'solid') === 'solid')} onClick={() => setMeta({ bgType: 'solid', bgImage: '' })}>Màu đơn</button>
+                <button type="button" className={pill(meta.bgType === 'gradient')} onClick={() => setMeta({ bgType: 'gradient', bgImage: '' })}>Chuyển sắc</button>
+              </div>
+
+              {(meta.bgType || 'solid') === 'solid' ? (
+                <>
+                  <div className="mb-2.5 flex flex-wrap gap-1.5">
+                    {PASTEL_COLORS.map((c) => {
+                      const active = !meta.bgImage && (meta.paperBg || THEMES[meta.theme]?.paper || '#ffffff').toLowerCase() === c.color
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          title={c.name}
+                          onClick={() => setMeta({ paperBg: c.color, bgType: 'solid', bgImage: '', bw: false })}
+                          className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 transition-transform hover:scale-105 ${active ? 'border-amber-500 ring-2 ring-amber-300' : 'border-slate-300'}`}
+                          style={{ background: c.color }}
+                        />
+                      )
+                    })}
+                    <label title="Chọn màu tự do" className="flex h-9 cursor-pointer items-center gap-1 rounded-full border-2 border-slate-200 bg-slate-50 px-2.5 text-[11px] font-bold text-slate-700 hover:border-amber-400">
+                      <span>Tự chọn</span>
+                      <input type="color" value={meta.paperBg || THEMES[meta.theme]?.paper || '#ffffff'} onChange={(e) => setMeta({ paperBg: e.target.value, bgType: 'solid', bgImage: '', bw: false })} className="h-5 w-5 cursor-pointer border-0 bg-transparent p-0" />
+                    </label>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="mb-2.5 grid grid-cols-2 gap-1.5">
+                    {GRADIENT_PRESETS.map((g) => (
+                      <button key={g.name} type="button" onClick={() => setMeta({ bgType: 'gradient', bgGrad1: g.c1, bgGrad2: g.c2, bgImage: '', bw: false })}
+                        className="flex h-10 cursor-pointer items-center justify-center rounded-xl border-2 border-slate-200 text-xs font-extrabold text-slate-700 hover:border-amber-400"
+                        style={{ background: `linear-gradient(${meta.bgGradDir || '180deg'}, ${g.c1}, ${g.c2})` }}>
+                        {g.name}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mb-2.5 flex items-center gap-2">
+                    <label className="flex flex-1 cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-bold">
+                      <span>Màu 1</span>
+                      <input type="color" value={meta.bgGrad1 || '#fffbeb'} onChange={(e) => setMeta({ bgType: 'gradient', bgGrad1: e.target.value, bgImage: '' })} className="h-6 w-7 cursor-pointer border-0 bg-transparent" />
+                    </label>
+                    <label className="flex flex-1 cursor-pointer items-center justify-between rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-bold">
+                      <span>Màu 2</span>
+                      <input type="color" value={meta.bgGrad2 || '#fce7f3'} onChange={(e) => setMeta({ bgType: 'gradient', bgGrad2: e.target.value, bgImage: '' })} className="h-6 w-7 cursor-pointer border-0 bg-transparent" />
+                    </label>
+                  </div>
+                  <span className={label}>Hướng chuyển sắc</span>
+                  <div className="flex gap-1.5">
+                    {GRADIENT_DIRS.map((d) => (
+                      <button key={d.id} type="button" className={pill((meta.bgGradDir || '180deg') === d.id)} onClick={() => setMeta({ bgType: 'gradient', bgGradDir: d.id, bgImage: '' })}>
+                        {d.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* 2. Họa tiết nền & Khung viền độc lập (50 Họa tiết + 50 Khung viền) */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+              <div className="mb-2 font-head text-sm font-extrabold text-slate-800">2. Họa tiết nền &amp; Khung viền (100)</div>
+              <PatternAndBorderPicker
+                activePattern={meta.bgPattern || 'none'}
+                activeBorder={meta.frameBorderStyle || 'auto'}
+                onSelectPattern={(pid) => setMeta({ bgPattern: pid })}
+                onSelectBorder={(bid) => setMeta({ frameBorderStyle: bid })}
+              />
+
+              <Slider id="border-w" text="Độ dày viền" value={meta.frameBorderWidth ?? 3} min={1} max={8} unit="px" onChange={(v) => setMeta({ frameBorderWidth: v }, 'bw')} />
+
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-700">Màu khung viền</span>
+                <div className="flex items-center gap-1.5">
+                  <input type="color" value={meta.frameBorderColor || THEMES[meta.theme]?.accent || '#15803d'} onChange={(e) => setMeta({ frameBorderColor: e.target.value })} className="h-7 w-9 cursor-pointer rounded border border-slate-300" />
+                  {meta.frameBorderColor && <button type="button" onClick={() => setMeta({ frameBorderColor: '' })} className="cursor-pointer rounded border border-slate-200 px-2 py-1 text-xs font-bold">Mặc định</button>}
+                </div>
+              </div>
+
+              <label className="flex min-h-[34px] cursor-pointer items-center gap-2 text-xs font-bold text-slate-700">
+                <input type="checkbox" className="h-4 w-4 accent-amber-500" checked={meta.showDeco} onChange={(e) => setMeta({ showDeco: e.target.checked })} /> Họa tiết trang trí 4 góc
+              </label>
+              {meta.showDeco && (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {['farm', 'ocean', 'space', 'forest', 'festival', 'school'].map((id) => (
+                    <button key={id} type="button" onClick={() => setMeta({ deco: [...THEMES[id].deco] })}
+                      className="cursor-pointer rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-700 hover:border-amber-400 hover:bg-amber-50">
+                      {THEMES[id].name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 3. Ảnh nền tùy chỉnh & Cảnh quan lớp 4 */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+              <div className="mb-2 font-head text-sm font-extrabold text-slate-800">3. Ảnh nền &amp; Cảnh quan lớp 4</div>
+              <input ref={bgFileRef} type="file" accept="image/*" onChange={handleBgImageFile} className="hidden" />
+              <button type="button" onClick={() => bgFileRef.current?.click()}
+                className="mb-2.5 flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-3 text-xs font-extrabold text-white hover:bg-teal-700">
+                <ImagePlus size={16} /> Tải ảnh nền từ máy tính
+              </button>
+
+              <span className={label}>Cảnh quan lớp 4 có sẵn</span>
+              <div className="mb-2.5 grid grid-cols-2 gap-1.5">
+                {SCENIC_BACKGROUNDS.map((sc) => {
+                  const on = meta.bgImage === sc.src
+                  return (
+                    <button key={sc.id} type="button" onClick={() => setMeta({ bgImage: sc.src, bgOpacity: meta.bgOpacity > 0.7 ? 0.45 : meta.bgOpacity, bw: false })}
+                      className={`overflow-hidden rounded-xl border-2 text-left transition-all ${on ? 'border-amber-500 ring-2 ring-amber-300' : 'border-slate-200 hover:border-amber-300'}`}>
+                      <div className="h-12 w-full bg-cover bg-center" style={{ backgroundImage: `url("${sc.src}")` }} />
+                      <div className="bg-white px-2 py-1 text-[11px] font-bold text-slate-700">{sc.name}</div>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {meta.bgImage && (
+                <>
+                  <span className={label}>Căn chỉnh ảnh nền</span>
+                  <div className="mb-2 flex gap-1.5">
+                    {[['cover', 'Phủ kín'], ['contain', 'Vừa khung'], ['tile', 'Lặp lại']].map(([m, lb]) => (
+                      <button key={m} type="button" className={pill((meta.bgImageMode || 'cover') === m)} onClick={() => setMeta({ bgImageMode: m })}>{lb}</button>
+                    ))}
+                  </div>
+                  <button type="button" onClick={() => setMeta({ bgImage: '' })}
+                    className="flex min-h-[36px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 text-xs font-extrabold text-rose-700 hover:bg-rose-100">
+                    <Trash2 size={14} /> Xóa ảnh nền
+                  </button>
+                </>
+              )}
+            </div>
+
+            {/* 4. Độ mờ & An toàn khi in */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+              <div className="mb-2 font-head text-sm font-extrabold text-slate-800">4. Độ mờ &amp; Chế độ in ấn</div>
+              <Slider id="bg-op" text="Độ mờ màu/ảnh nền" value={Math.round((meta.bgOpacity ?? 1) * 100)} min={5} max={100} step={5} unit="%" onChange={(v) => setMeta({ bgOpacity: v / 100 }, 'bgop')} />
+              <Slider id="pat-op" text="Độ mờ họa tiết nền" value={Math.round((meta.patternOpacity ?? 0.55) * 100)} min={5} max={100} step={5} unit="%" onChange={(v) => setMeta({ patternOpacity: v / 100 }, 'patop')} />
+
+              <label className="mb-2 flex min-h-[40px] cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-1.5">
+                <span className="text-xs font-bold text-slate-700">Giữ màu nền khi in PDF</span>
+                <button type="button" role="switch" aria-checked={meta.printKeepBg !== false} onClick={() => setMeta({ printKeepBg: meta.printKeepBg === false })}
+                  className={`relative h-5 w-10 flex-none cursor-pointer rounded-full transition-colors ${meta.printKeepBg !== false ? 'bg-amber-500' : 'bg-slate-300'}`}>
+                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${meta.printKeepBg !== false ? 'left-[22px]' : 'left-0.5'}`} />
+                </button>
+              </label>
+
+              <label className="flex min-h-[40px] cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-1.5">
+                <div>
+                  <div className="text-xs font-bold text-slate-700">Chế độ in tiết kiệm mực</div>
+                  <div className="text-[10px] font-semibold text-slate-500">Ẩn nền &amp; ảnh khi in, chỉ giữ khung viền nét mảnh</div>
+                </div>
+                <button type="button" role="switch" aria-checked={!!meta.printEco} onClick={() => setMeta({ printEco: !meta.printEco })}
+                  className={`relative h-5 w-10 flex-none cursor-pointer rounded-full transition-colors ${meta.printEco ? 'bg-emerald-600' : 'bg-slate-300'}`}>
+                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${meta.printEco ? 'left-[22px]' : 'left-0.5'}`} />
+                </button>
+              </label>
+            </div>
+          </div>
+        )}
+        </div>
+      </div>
+    </div>
+  )
+}

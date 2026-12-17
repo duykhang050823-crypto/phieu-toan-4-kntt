@@ -1,0 +1,17 @@
+# Dependencies & agent tooling
+node_modules/
+.agents/
+
+# Build output
+dist/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
