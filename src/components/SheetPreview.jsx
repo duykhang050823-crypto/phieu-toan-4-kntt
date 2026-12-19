@@ -5,6 +5,7 @@ import IconSlot from './IconSlot'
 import Movable from './Movable'
 import { BlockShell, isEvalBlock, SheetCtx } from './Blocks'
 import { AlignmentGuides, CanvasBox, CanvasItemContent, markTransformEnd, wasJustTransforming } from './CanvasLayer'
+import { MathParamControl } from './MathVisualizers'
 import { PAGE_BORDERS, THEMES } from '../lib/themes'
 import { BG_PATTERNS } from '../lib/backgrounds'
 import { GOALS, lessonByNo } from '../data/curriculum'
@@ -660,33 +661,54 @@ export default function SheetPreview({
           })}
 
           {/* Lớp Freeform: Sticker SVG, Văn bản, Hình khối, Ảnh tải lên */}
-          {canvasItems.map((item) => (
-            <CanvasBox
-              key={item.id}
-              item={item}
-              selected={selected?.pageId === page.id && selected?.id === item.id}
-              zoom={zoom}
-              sheetW={sheetW}
-              sheetH={sheetH}
-              baseFontPt={meta.fontPt || 13}
-              otherRects={allRects.filter((r) => r.id !== item.id)}
-              onSelect={() => { onActivate?.(); onSelect({ id: item.id, kind: 'canvas', pageId: page.id }) }}
-              onChange={(patch, k) => onUpdateCanvasItem(page.id, item.id, (c) => ({ ...c, ...patch }), k)}
-              onGuides={setGuides}
-              onDelete={() => onDeleteSelected?.(false)}
-              onDuplicate={() => onDuplicateSelected?.()}
-              onLayer={(d) => onLayerSelected?.(d)}
-              onToggleHide={(hid) => onUpdateCanvasItem(page.id, item.id, (c) => ({ ...c, hidden: hid }))}
-              onUnlock={() => onToggleLock?.()}
-            >
-              <CanvasItemContent
+          {canvasItems.map((item) => {
+            const isItemSelected = selected?.pageId === page.id && selected?.id === item.id
+            return (
+              <CanvasBox
+                key={item.id}
                 item={item}
-                lineArt={lineArt}
-                show={enrichedCtx.show}
-                onUpdate={(patch) => onUpdateCanvasItem(page.id, item.id, (c) => ({ ...c, ...patch }))}
-              />
-            </CanvasBox>
-          ))}
+                selected={isItemSelected}
+                zoom={zoom}
+                sheetW={sheetW}
+                sheetH={sheetH}
+                baseFontPt={meta.fontPt || 13}
+                otherRects={allRects.filter((r) => r.id !== item.id)}
+                onSelect={() => { onActivate?.(); onSelect({ id: item.id, kind: 'canvas', pageId: page.id }) }}
+                onChange={(patch, k) => onUpdateCanvasItem(page.id, item.id, (c) => ({ ...c, ...patch }), k)}
+                onGuides={setGuides}
+                onDelete={() => onDeleteSelected?.(false)}
+                onDuplicate={() => onDuplicateSelected?.()}
+                onLayer={(d) => onLayerSelected?.(d)}
+                onToggleHide={(hid) => onUpdateCanvasItem(page.id, item.id, (c) => ({ ...c, hidden: hid }))}
+                onUnlock={() => onToggleLock?.()}
+                toolbarExtra={
+                  item.kind === 'mathviz' ? (
+                    <MathParamControl
+                      vizType={item.vizType}
+                      params={item.params || {}}
+                      selected={isItemSelected}
+                      posKey={`${item.x},${item.y},${item.w},${item.h},${item.rotate || 0},${zoom}`}
+                      onChange={(nextParams, fieldKey) =>
+                        onUpdateCanvasItem(
+                          page.id,
+                          item.id,
+                          (c) => ({ ...c, params: nextParams }),
+                          fieldKey ? `viz-${item.id}-${fieldKey}` : `viz-${item.id}`,
+                        )
+                      }
+                    />
+                  ) : null
+                }
+              >
+                <CanvasItemContent
+                  item={item}
+                  lineArt={lineArt}
+                  show={enrichedCtx.show}
+                  onUpdate={(patch, k) => onUpdateCanvasItem(page.id, item.id, (c) => ({ ...c, ...patch }), k)}
+                />
+              </CanvasBox>
+            )
+          })}
 
           <AlignmentGuides guides={guides} />
           </div>

@@ -824,7 +824,7 @@ export function BlockShell({ b, index, exerciseNo, total, freeform = false }) {
   const [drag, setDrag] = useState(false)
   const [over, setOver] = useState(false)
   const upd = (fn, key) => c.ub(b.id, fn, key)
-  const setItem = (i, p) => upd((x) => ({ ...x, items: x.items.map((o, j) => (j === i ? { ...o, ...p } : o)) }))
+  const setItem = (i, p, key) => upd((x) => ({ ...x, items: x.items.map((o, j) => (j === i ? { ...o, ...p } : o)) }), key)
 
   const startFlowResize = (dir) => (e) => {
     e.stopPropagation()

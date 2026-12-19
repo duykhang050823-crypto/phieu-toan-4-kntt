@@ -5,7 +5,7 @@ import {
   AngleGeoSvg, AreaGridSvg, CalendarSvg, CircleGeoSvg, FlowCalcSvg, FractionSvg,
   Geo3dMidSvg, Measure3Svg, VnMoneySvg,
 } from './Grade3Visualizers'
-import { ClockSvg } from './MathVisualizers'
+import { ClockSvg, MathParamControl } from './MathVisualizers'
 import {
   Abacus4Svg, BarChart4Svg, FracModel4Svg, Geo4Svg, Prob4Svg, ProtractorSvg,
 } from './Grade4Visualizers'
@@ -461,6 +461,21 @@ export function StatsTableBlock({ b, upd, show, lineArt, selected, onSelectTarge
 export function VizRowBlock({ b, setItem, show, lineArt, selected, onSelectTarget }) {
   const items = b.items || []
   const cols = Math.min(3, Math.max(1, items.length))
+  const handleParamChange = (i, it, nextParams, fieldKey) => {
+    const patch = { params: nextParams }
+    if (it.vizType === 'angleGeo' && it.answerText) {
+      const map = { right: 'Góc vuông', acute: 'Góc nhọn', obtuse: 'Góc tù' }
+      patch.answerText = map[nextParams.angleType] || it.answerText
+    }
+    if (it.vizType === 'circleGeo' && it.answerText && nextParams.radiusVal) {
+      const m = String(nextParams.radiusVal).match(/([\d.,]+)\s*(.*)/)
+      if (m) {
+        const r = parseFloat(m[1].replace(',', '.'))
+        if (Number.isFinite(r)) patch.answerText = `${r * 2}${m[2] ? ' ' + m[2] : ''}`
+      }
+    }
+    setItem(i, patch, fieldKey ? `viz-${b.id}-${i}-${fieldKey}` : `viz-${b.id}-${i}`)
+  }
   const renderSvg = (it) => {
     const p = it.params || {}
     switch (it.vizType) {
@@ -491,9 +506,27 @@ export function VizRowBlock({ b, setItem, show, lineArt, selected, onSelectTarge
           <div
             key={i}
             onMouseDown={(e) => { e.stopPropagation(); onSelectTarget?.({ id: b.id, kind: 'blockItem', subId: 'item', index: i }) }}
-            className={`sel-item flex flex-col items-center rounded-xl border border-slate-200/90 bg-white/85 px-2 py-1.5 ${isSel ? 'is-sel' : ''}`}
+            className={`sel-item relative flex flex-col items-center rounded-xl border border-slate-200/90 bg-white/85 px-2 py-1.5 ${isSel ? 'is-sel' : ''}`}
             style={{ borderColor: lineArt ? '#000000' : undefined }}
           >
+            {isSel && it.vizType && (
+              <div
+                data-html2canvas-ignore="true"
+                onMouseDown={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+                style={{ opacity: 1, pointerEvents: 'auto' }}
+                className="no-print print:hidden pointer-events-auto absolute bottom-full right-0 z-40 pb-1.5"
+              >
+                <MathParamControl
+                  vizType={it.vizType}
+                  params={it.params || {}}
+                  selected={isSel}
+                  compact
+                  onChange={(nextParams, fieldKey) => handleParamChange(i, it, nextParams, fieldKey)}
+                />
+              </div>
+            )}
           <div className="flex w-full items-center justify-center" style={{ height: `${it.h || 115}px` }}>
             {renderSvg(it)}
           </div>
