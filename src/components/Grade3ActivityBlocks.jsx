@@ -126,19 +126,19 @@ export function RoundMachineBlock({ b, setItem, show, lineArt }) {
           <div key={i} className="flex flex-col items-center">
             <svg viewBox="0 0 280 96" className="w-full" aria-label="Cỗ máy làm tròn số">
               {/* Cửa vào */}
-              <rect x="6" y="28" width="66" height="38" rx="8" fill={lineArt ? '#fff' : '#dbeafe'} stroke="#000" strokeWidth="2" />
-              <text x="39" y="52" textAnchor="middle" fontSize="13.5" fontWeight="800" fill="#000">{fmtSp(it.input)}</text>
-              <line x1="72" y1="47" x2="92" y2="47" stroke="#000" strokeWidth="2.4" />
+              <rect x="4" y="28" width="70" height="38" rx="8" fill={lineArt ? '#fff' : '#dbeafe'} stroke="#000" strokeWidth="2" />
+              <text x="39" y="51" textAnchor="middle" fontSize={String(it.input).length >= 6 ? '9.5' : '13'} fontWeight="800" fill="#000">{fmtSp(it.input)}</text>
+              <line x1="74" y1="47" x2="92" y2="47" stroke="#000" strokeWidth="2.4" />
               <polygon points="96,47 88,42 88,52" fill="#000" />
               {/* Thân máy */}
-              <rect x="96" y="14" width="90" height="66" rx="12" fill={lineArt ? '#fff' : '#fef3c7'} stroke="#000" strokeWidth="2.4" />
-              <text x="141" y="39" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#000">CỖ MÁY</text>
-              <text x="141" y="54" textAnchor="middle" fontSize="8.8" fontWeight="700" fill={lineArt ? '#000' : '#b45309'}>{it.label}</text>
+              <rect x="96" y="14" width="88" height="66" rx="12" fill={lineArt ? '#fff' : '#fef3c7'} stroke="#000" strokeWidth="2.4" />
+              <text x="140" y="39" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#000">CỖ MÁY</text>
+              <text x="140" y="54" textAnchor="middle" fontSize="8.2" fontWeight="700" fill={lineArt ? '#000' : '#b45309'}>{it.label}</text>
               {/* Cửa ra */}
-              <line x1="186" y1="47" x2="206" y2="47" stroke="#000" strokeWidth="2.4" />
-              <polygon points="210,47 202,42 202,52" fill="#000" />
-              <rect x="210" y="28" width="64" height="38" rx="8" fill="#fff" stroke="#000" strokeWidth="2" />
-              <text x="242" y="52" textAnchor="middle" fontSize="13.5" fontWeight="800" fill={show ? '#e11d48' : '#94a3b8'}>
+              <line x1="184" y1="47" x2="202" y2="47" stroke="#000" strokeWidth="2.4" />
+              <polygon points="206,47 198,42 198,52" fill="#000" />
+              <rect x="206" y="28" width="70" height="38" rx="8" fill="#fff" stroke="#000" strokeWidth="2" />
+              <text x="241" y="51" textAnchor="middle" fontSize={String(res).length >= 6 ? '9.5' : '13'} fontWeight="800" fill={show ? '#e11d48' : '#94a3b8'}>
                 {show ? fmtSp(res) : '?'}
               </text>
             </svg>
@@ -148,7 +148,7 @@ export function RoundMachineBlock({ b, setItem, show, lineArt }) {
                 value={it.unit}
                 onChange={(e) => {
                   const u = Number(e.target.value)
-                  const lb = u === 10 ? 'Làm tròn hàng chục' : u === 100 ? 'Làm tròn hàng trăm' : u === 1000 ? 'Làm tròn hàng nghìn' : 'Làm tròn chục nghìn'
+                  const lb = u === 10 ? 'Làm tròn hàng chục' : u === 100 ? 'Làm tròn hàng trăm' : u === 1000 ? 'Làm tròn hàng nghìn' : u === 10000 ? 'Làm tròn chục nghìn' : 'Làm tròn trăm nghìn'
                   setItem(i, { unit: u, label: lb })
                 }}
                 className="rounded border border-slate-300 px-1 py-0.5"
@@ -157,6 +157,7 @@ export function RoundMachineBlock({ b, setItem, show, lineArt }) {
                 <option value={100}>Hàng trăm</option>
                 <option value={1000}>Hàng nghìn</option>
                 <option value={10000}>Chục nghìn</option>
+                <option value={100000}>Trăm nghìn</option>
               </select>
             </div>
           </div>

@@ -349,4 +349,87 @@ export function ConvenientBlock({ b, setItem, show, lineStyle }) {
   )
 }
 
+export function DiscoveryBoxBlock({ b, upd, show, lineArt }) {
+  const steps = Array.isArray(b.steps) ? b.steps : []
+  const blanks = Array.isArray(b.blanks) ? b.blanks : []
+  const updStep = (i, v) => upd((x) => ({ ...x, steps: (x.steps || []).map((s, j) => (j === i ? v : s)) }))
+  const updBlank = (i, patch) => upd((x) => ({ ...x, blanks: (x.blanks || []).map((bl, j) => (j === i ? { ...bl, ...patch } : bl)) }))
+
+  return (
+    <div
+      className="flex flex-col gap-2 rounded-2xl border-2 px-3 py-2.5"
+      style={{
+        borderColor: lineArt ? '#000000' : '#0d9488',
+        background: lineArt ? '#ffffff' : 'linear-gradient(135deg, #f0fdfa 0%, #fffbeb 100%)',
+        WebkitPrintColorAdjust: 'exact',
+        printColorAdjust: 'exact',
+      }}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span
+          className="inline-flex items-center rounded-full px-2 py-0.5 text-[0.74em] font-extrabold uppercase tracking-wide"
+          style={{
+            background: lineArt ? '#ffffff' : '#0d9488',
+            color: lineArt ? '#000000' : '#ffffff',
+            border: lineArt ? '1.5px solid #000000' : 'none',
+          }}
+        >
+          {b.badge || 'QUAN SÁT MẪU'}
+        </span>
+        {b.exampleTitle && (
+          <div className="font-head text-[0.96em] font-extrabold text-slate-900">
+            <Editable value={b.exampleTitle} onCommit={(v) => upd((x) => ({ ...x, exampleTitle: v }))} />
+          </div>
+        )}
+      </div>
+
+      {steps.length > 0 && (
+        <div
+          className="flex flex-col gap-1 rounded-xl border bg-white/95 px-2.5 py-2 text-[0.9em] font-semibold text-slate-800"
+          style={{ borderColor: lineArt ? '#000000' : '#99f6e4' }}
+        >
+          {steps.map((st, i) => (
+            <div key={i} className="flex items-start gap-1.5 leading-snug">
+              <span className="mt-0.5 flex-none font-extrabold text-teal-700" style={{ color: lineArt ? '#000000' : undefined }}>•</span>
+              <div className="min-w-0 flex-1">
+                <Editable value={st} multiline onCommit={(v) => updStep(i, v)} />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {b.formula && (
+        <div
+          className="rounded-xl border border-dashed px-2.5 py-1.5 text-[0.88em] font-extrabold"
+          style={{
+            borderColor: lineArt ? '#000000' : '#f59e0b',
+            background: lineArt ? '#ffffff' : '#fffbeb',
+            color: lineArt ? '#000000' : '#92400e',
+          }}
+        >
+          <Editable value={b.formula} multiline onCommit={(v) => upd((x) => ({ ...x, formula: v }))} />
+        </div>
+      )}
+
+      {blanks.length > 0 && (
+        <div className="flex flex-col gap-1.5 pt-0.5 text-[0.92em] font-semibold text-slate-800">
+          {blanks.map((bl, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-1.5">
+              <Editable value={bl.pre || ''} onCommit={(v) => updBlank(i, { pre: v })} />
+              <span
+                className="box box-wide !h-[1.85em] px-2"
+                style={{ borderColor: lineArt ? '#000000' : undefined }}
+              >
+                {show && <Editable value={String(bl.ans ?? '')} onCommit={(v) => updBlank(i, { ans: v })} className="ans" />}
+              </span>
+              {bl.post && <Editable value={bl.post} onCommit={(v) => updBlank(i, { post: v })} />}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export { RichMathText }

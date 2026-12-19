@@ -2,7 +2,7 @@ import React from 'react'
 import Editable from './Editable'
 import Movable from './Movable'
 import { Icon } from './icons'
-import { calcVertical, evalExpr } from '../lib/math'
+import { calcVertical, evalExpr, fmtVN } from '../lib/math'
 
 /* ============================================================
    1. CHUỖI PHÉP TÍNH (Chain Calculation: tàu hỏa / lá sen / hạt mầm)
@@ -14,12 +14,13 @@ const CHAIN_STYLES = [
 ]
 
 export function ChainBlock({ b, upd, show, lineArt }) {
-  const style = b.style || 'train'
+  const style = typeof b.chainStyle === 'string' ? b.chainStyle : (typeof b.style === 'string' ? b.style : 'train')
   const vals = [evalExpr(b.start)]
   for (const st of b.steps || []) {
     const prev = vals[vals.length - 1]
     vals.push(prev != null ? evalExpr(`${prev} ${st.op}`) : null)
   }
+  const fmtChain = (v) => (v == null ? '?' : Math.abs(v) >= 10000 ? fmtVN(v) : String(v))
 
   const renderNode = (content, idx) => {
     if (style === 'lotus') {
@@ -49,9 +50,9 @@ export function ChainBlock({ b, upd, show, lineArt }) {
     // train
     return (
       <div className="relative flex flex-col items-center">
-        <div className="flex items-center justify-center rounded-xl border-2 font-head font-extrabold"
+        <div className="flex items-center justify-center rounded-xl border-2 px-2 font-head font-extrabold whitespace-nowrap"
           style={{
-            width: '3.8em', height: '2.6em',
+            minWidth: '3.8em', height: '2.6em',
             borderColor: lineArt ? '#111' : idx === 0 ? '#b91c1c' : '#0369a1',
             background: lineArt ? '#fff' : idx === 0 ? '#fee2e2' : '#e0f2fe',
           }}>
@@ -70,7 +71,7 @@ export function ChainBlock({ b, upd, show, lineArt }) {
       <div className="no-print mb-1.5 flex items-center gap-1" style={{ fontSize: '12px' }}>
         <span className="font-bold text-slate-500">Hình dạng:</span>
         {CHAIN_STYLES.map(([k, l]) => (
-          <button key={k} type="button" onClick={() => upd((x) => ({ ...x, style: k }))}
+          <button key={k} type="button" onClick={() => upd((x) => ({ ...x, chainStyle: k }))}
             className={`cursor-pointer rounded-md border px-2 py-0.5 font-bold ${style === k ? 'border-amber-500 bg-amber-100 text-amber-900' : 'border-slate-200 bg-white text-slate-600'}`}>
             {l}
           </button>
@@ -90,7 +91,7 @@ export function ChainBlock({ b, upd, show, lineArt }) {
                 <path d="M2 7h36M32 2l7 5-7 5" fill="none" stroke="#334155" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </div>
-            {renderNode(show ? <span className="ans">{vals[i + 1] ?? '?'}</span> : <span className="text-slate-400">?</span>, i + 1)}
+            {renderNode(show ? <span className="ans">{fmtChain(vals[i + 1])}</span> : <span className="text-slate-400">?</span>, i + 1)}
           </React.Fragment>
         ))}
       </div>

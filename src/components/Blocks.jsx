@@ -13,7 +13,7 @@ import {
   RobotQuizBlock, RomanMazeBlock, RoundMachineBlock,
 } from './Grade3ActivityBlocks'
 import {
-  BarChartBlock, ConvenientBlock, FracOpsBlock, PlaceClassBlock, TallyProbBlock, UnitConv4Block,
+  BarChartBlock, ConvenientBlock, DiscoveryBoxBlock, FracOpsBlock, PlaceClassBlock, TallyProbBlock, UnitConv4Block,
 } from './Grade4Blocks'
 import {
   Balance4Block, BoardRace4Block, Crossword4Block, FracWheel4Block, Invoice4Block,
@@ -285,7 +285,7 @@ function TrueFalseBlock({ b, setItem }) {
       {(b.items || []).map((it, i) => {
         const [lhs, rhs] = String(it.text).split('=')
         const l = rhs !== undefined ? evalExpr(lhs) : null, r = rhs !== undefined ? evalExpr(rhs) : null
-        const auto = l != null && r != null
+        const auto = typeof it.v !== 'boolean' && l != null && r != null
         const val = auto ? l === r : it.v
         return (
           <Movable key={i} pos={it.pos} onMove={(pos) => setItem(i, { pos })} zoom={zoom} moveMode={moveMode} className="flex items-center gap-[0.6em]">
@@ -305,6 +305,7 @@ function TrueFalseBlock({ b, setItem }) {
 }
 
 function answerMap(b) {
+  if (b.useMap && Array.isArray(b.map)) return b.map
   return (b.left || []).map((l, i) => {
     const v = evalExpr(l.label)
     if (v != null) { const j = (b.right || []).findIndex((r) => evalExpr(r.label) === v); if (j >= 0) return j }
@@ -792,6 +793,7 @@ export const BLOCK_TITLES = {
   statstable: 'Bảng số liệu', vizrow: 'Hình trực quan SVG', placevalue: 'Bảng cấu tạo số',
   placeclass: 'Bảng Hàng & Lớp (Triệu)', barchart: 'Biểu đồ cột', tallyprob: 'Kiểm đếm & Xác suất',
   fracops: 'Phân số chuẩn', unitconv4: 'Đổi đơn vị Lớp 4', convenient: 'Tính thuận tiện & Biểu thức chữ',
+  discovery: 'Khám phá · Quan sát mẫu',
   g4_crossword: 'Ô chữ Danh nhân', g4_unitstation: 'Trạm đổi đơn vị đa tầng', g4_fracwheel: 'Bánh xe Phân số bằng nhau',
   g4_balance: 'Cân thăng bằng Phân số', g4_robotest: 'Rô-bốt ước lượng', g4_maze4: 'Mê cung Toán 4',
   g4_boardrace: 'Đường đua số đo mini', g4_invoice: 'Hóa đơn Siêu thị Tương lai', g4_logicquiz: 'Thử thách Đố em!',
@@ -910,6 +912,7 @@ export function BlockShell({ b, index, exerciseNo, total, freeform = false }) {
     fracops: <FracOpsBlock b={b} setItem={setItem} show={c.show} lineArt={c.lineArt} />,
     unitconv4: <UnitConv4Block b={b} setItem={setItem} show={c.show} lineArt={c.lineArt} />,
     convenient: <ConvenientBlock b={b} setItem={setItem} show={c.show} lineStyle={c.lineStyle} />,
+    discovery: <DiscoveryBoxBlock b={b} upd={upd} show={c.show} lineArt={c.lineArt} />,
     g4_crossword: <Crossword4Block b={b} setItem={setItem} show={c.show} lineArt={c.lineArt} />,
     g4_unitstation: <UnitStation4Block b={b} upd={upd} show={c.show} lineArt={c.lineArt} />,
     g4_fracwheel: <FracWheel4Block b={b} show={c.show} lineArt={c.lineArt} />,
